@@ -7,7 +7,9 @@ Confere que o ``plugin.py`` declara o ``FetcherInfo`` com escape correto, que o
 from __future__ import annotations
 
 import ast
+import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -178,27 +180,29 @@ def test_pyproject_gerado_no_formato_dos_repos(pacote: Path):
     assert not any("3.14" in c for c in doc["project"]["classifiers"])
 
 
-def test_test_yml_gerado_no_formato_dos_repos(pacote: Path):
+def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):
     texto = (pacote / ".github/workflows/test.yml").read_text(encoding="utf-8")
     wf = yaml.safe_load(texto)
-    assert wf["jobs"]["test"]["strategy"]["matrix"]["python-version"] == [
-        "3.12",
-        "3.13",
-    ]
-    comandos = "\n".join(
-        passo["run"]
-        for job in wf["jobs"].values()
-        for passo in job["steps"]
-        if "run" in passo
-    )
-    assert "--index" not in comandos
-    assert "uv run " not in comandos.replace("uv run --no-sync", "")
-    passos = {p.get("name"): p for p in wf["jobs"]["test"]["steps"]}
-    assert passos["Type check with pyright"]["continue-on-error"] is True
-    assert "pyright" not in wf["jobs"]  # não é mais um job separado
-    assert "zizmor" in wf["jobs"]
-    # Toda `uses:` fixada por SHA de 40 caracteres.
-    import re
-
-    for uses in re.findall(r"uses:\s*(\S+)", texto):
-        assert re.fullmatch(r".+@[0-9a-f]{40}", uses), uses
+    on = wf[True]  # PyYAML lê a chave `on` como booleano
+    assert on["push"]["tags"] == ["v*"]
+    assert on["push"]["branches"] == ["main"]
+    assert set(on) == {"push", "pull_request", "schedule", "workflow_dispatch"}
+    # Os testes do fetcher leem docs/README.md e docs/datasets/*.md: o filtro não pode
+    # ignorar docs/.
+    for evento in ("push", "pull_request"):
+        ignorados = on[evento]["paths-ignore"]
+        assert "docs/**" not in ignorados
+        assert not any(i.startswith("docs") for i in ignorados)
+    assert wf["permissions"] == {"contents": "read"}
+    assert "refs/tags/" in wf["concurrency"]["cancel-in-progress"]
+    job = wf["jobs"]["test"]
+    # Chamador curto: sem passos próprios nem job de zizmor (vivem no reutilizável).
+    assert set(wf["jobs"]) == {"test"}
+    assert "steps" not in job
+    uses = job["uses"].split(" ")[0]
+    assert re.fullmatch(
+        r"Quantilica/\.github/\.github/workflows/python-tests\.yml@[0-9a-f]{40}", uses
+    ), uses
+    assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13"]
+    assert job["with"]["extras"] == "analysis"
+    assert not any("3.14" in c for c in job["with"].values() if isinstance(c, str))
