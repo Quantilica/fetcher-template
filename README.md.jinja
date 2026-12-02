@@ -31,6 +31,14 @@ Com o extra de análise analítica:
 uv add '{{ package_name }}[analysis]' --index https://index.quantilica.com/simple/
 ```
 
+### Verificar a procedência
+
+Os wheels e sdists das releases têm atestação de build (SLSA, assinada pelo workflow de release deste repositório). Para conferir um arquivo baixado:
+
+```bash
+gh attestation verify {% raw %}<arquivo>{% endraw %}.whl --repo Quantilica/{{ package_name }}
+```
+
 ## Uso via CLI
 
 ```bash
