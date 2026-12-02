@@ -203,6 +203,65 @@ def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):
     assert re.fullmatch(
         r"Quantilica/\.github/\.github/workflows/python-tests\.yml@[0-9a-f]{40}", uses
     ), uses
-    assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13"]
+    # O 3.14 só na matriz completa (tag, agendamento, dispatch); push/PR sem ele.
+    assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13", "3.14"]
+    assert json.loads(job["with"]["python-versions-quick"]) == ["3.12", "3.13"]
     assert job["with"]["extras"] == "analysis"
-    assert not any("3.14" in c for c in job["with"].values() if isinstance(c, str))
+
+
+def test_publish_yml_atesta_a_procedencia_com_permissoes_minimas(pacote: Path):
+    texto = (pacote / ".github/workflows/publish.yml").read_text(encoding="utf-8")
+    wf = yaml.safe_load(texto)
+    assert wf[True]["push"]["tags"] == ["v*"]
+    assert wf["permissions"] == {"contents": "read"}
+    build, release = wf["jobs"]["build"], wf["jobs"]["release"]
+    # Quem compila e atesta não escreve no repositório; quem escreve não compila.
+    assert build["permissions"] == {
+        "contents": "read",
+        "id-token": "write",
+        "attestations": "write",
+    }
+    assert release["permissions"] == {"contents": "write"}
+    assert release["needs"] == "build"
+    atesta = [
+        s for s in build["steps"] if "attest-build-provenance" in s.get("uses", "")
+    ]
+    assert len(atesta) == 1
+    assert re.fullmatch(
+        r"actions/attest-build-provenance@[0-9a-f]{40}", atesta[0]["uses"]
+    )
+    assert "dist/*.whl" in atesta[0]["with"]["subject-path"]
+    # Toda action vem fixada por SHA de commit, com a versão no comentário.
+    for linha in texto.splitlines():
+        if "uses:" in linha:
+            assert re.search(r"@[0-9a-f]{40} # v", linha), linha
+    # O METADATA (PEP 658) vai na release ao lado do wheel.
+    assert "dist/*.whl.metadata" in release["steps"][1]["with"]["files"]
+
+
+def test_publish_extrai_o_metadata_do_wheel(pacote: Path, tmp_path: Path):
+    """O passo embutido no workflow grava `<wheel>.metadata` com o METADATA."""
+    import zipfile
+
+    wf = yaml.safe_load((pacote / ".github/workflows/publish.yml").read_text("utf-8"))
+    passo = next(
+        s for s in wf["jobs"]["build"]["steps"] if "PEP 658" in s.get("name", "")
+    )
+    assert passo["shell"] == "python"
+    (tmp_path / "dist").mkdir()
+    wheel = tmp_path / "dist" / "x-1.0-py3-none-any.whl"
+    meta = b"Metadata-Version: 2.1\nName: x\nVersion: 1.0\n"
+    with zipfile.ZipFile(wheel, "w") as z:
+        z.writestr("x/__init__.py", "")
+        z.writestr("x-1.0.dist-info/METADATA", meta)
+    subprocess.run(
+        [sys.executable, "-c", passo["run"]],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    assert (tmp_path / "dist" / (wheel.name + ".metadata")).read_bytes() == meta
+    # Sem wheel, o passo falha alto (não publica release sem o metadata).
+    wheel.unlink()
+    r = subprocess.run([sys.executable, "-c", passo["run"]], cwd=tmp_path)
+    assert r.returncode != 0

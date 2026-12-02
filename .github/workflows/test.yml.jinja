@@ -1,9 +1,11 @@
 {% raw %}# Chama o workflow de testes compartilhado (Quantilica/.github). O que é próprio
 # deste repositório fica em `with:`; o resto (matriz reduzida no push/PR e completa
 # na tag e no agendamento, cache do uv, zizmor) vive lá.
-# - Matriz: o template gera 3.12 e 3.13. Um repositório cujas dependências já
-#   passam no 3.14 inclui o 3.14 em `python-versions` e passa a menor e a maior
-#   versão em `python-versions-quick` (o push/PR roda só essas duas).
+# - Matriz: o push e o PR rodam `python-versions-quick` (3.12 e 3.13); a tag, o
+#   agendamento e o dispatch rodam `python-versions`, que inclui o 3.14. Falha só
+#   no 3.14 aparece na tag e no agendamento semanal, sem travar o push/PR. Quando o
+#   repositório estabilizar no 3.14, troque o 3.13 por ele em `python-versions-quick`
+#   (a menor e a maior versão) e acrescente o classificador no pyproject.
 # - pyright: informativo por padrão. Vira bloqueante com `pyright: blocking`
 #   quando o repositório zerar os erros do pyright.
 # - Pacote de sistema (`apt-packages`) e variável de ambiente (`env-vars`) entram em
@@ -38,6 +40,7 @@ jobs:
   test:
     uses: Quantilica/.github/.github/workflows/python-tests.yml@abedfb203a67d1cd04d82e78224b745a11b80db9 # python-tests.yml do Quantilica/.github
     with:
-      python-versions: '["3.12","3.13"]'
+      python-versions: '["3.12","3.13","3.14"]'
+      python-versions-quick: '["3.12","3.13"]'
       extras: "analysis"
 {% endraw %}
