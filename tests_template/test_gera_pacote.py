@@ -265,3 +265,96 @@ def test_publish_extrai_o_metadata_do_wheel(pacote: Path, tmp_path: Path):
     wheel.unlink()
     r = subprocess.run([sys.executable, "-c", passo["run"]], cwd=tmp_path)
     assert r.returncode != 0
+
+
+# --- Convenção do identificador de dataset ---
+
+
+def _pytest_gerado(pacote: Path, *arquivos: str):
+    python = os.environ.get("TEMPLATE_TEST_PYTHON", sys.executable)
+    res = subprocess.run(
+        [python, "-m", "pytest", "-q", "-p", "no:cacheprovider", *arquivos],
+        cwd=pacote,
+        env={**os.environ, "PYTHONPATH": str(pacote / "src")},
+        capture_output=True,
+        text=True,
+    )
+    saida = res.stdout + res.stderr
+    if "No module named" in saida and "quantilica" in saida:
+        pytest.skip("quantilica-core/analytics ausentes neste interpretador")
+    return res
+
+
+def test_pacote_gerado_tem_docs_dos_dados(pacote: Path):
+    assert (pacote / "docs" / "README.md").is_file()
+    assert (pacote / "docs" / "datasets").is_dir()
+    teste = (pacote / "tests" / "test_docs.py").read_text(encoding="utf-8")
+    assert "assert_fetcher_docs" in teste
+    assert "strict=True" in teste
+    readme = (pacote / "docs" / "README.md").read_text(encoding="utf-8")
+    assert "Fonte Zeta Norte" in readme
+
+
+def test_pacote_gerado_sem_base_id_e_com_id_calculado(pacote: Path):
+    for rel in ("storage.py", "_catalog_base.py"):
+        texto = (pacote / "src/zeta_norte_fetcher" / rel).read_text(encoding="utf-8")
+        assert "base_id" not in texto
+    base = (pacote / "src/zeta_norte_fetcher/_catalog_base.py").read_text("utf-8")
+    assert "entry_id" in base
+    storage = (pacote / "src/zeta_norte_fetcher/storage.py").read_text("utf-8")
+    # trimestre sem zero à esquerda: o token vem do core, não de formatação própria
+    assert "format_partition_token" in storage
+    assert ":02d}" not in storage
+
+
+def test_pyproject_gerado_pede_core_com_identifiers(pacote: Path):
+    import tomllib
+
+    doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "quantilica-core>=0.31.0" in doc["project"]["dependencies"]
+    assert "quantilica.renomeacoes" not in doc["project"].get("entry-points", {})
+
+
+def test_testes_gerados_de_docs_e_catalogo_passam(pacote: Path):
+    res = _pytest_gerado(pacote, "tests/test_docs.py", "tests/test_catalog.py")
+    assert res.returncode == 0, res.stdout + res.stderr
+
+
+def test_helpers_do_catalogo_geram_ids_e_arquivos_da_norma(
+    pacote: Path, tmp_path: Path
+):
+    codigo = (
+        "import sys; sys.path.insert(0, 'src')\n"
+        "from pathlib import Path\n"
+        "from zeta_norte_fetcher._catalog_base import (annual_datasets, make_entry,"
+        " static_dataset)\n"
+        "from zeta_norte_fetcher.storage import DataRepository\n"
+        "from quantilica.core.lake import file_key\n"
+        f"repo = DataRepository(Path({str(tmp_path)!r}))\n"
+        "ents = annual_datasets('vendas', name_template='V {year}',"
+        " url_template='https://x/{year}.csv', start_year=2024, end_year=2025)\n"
+        "ents.append(static_dataset('cadastro', name='C', url='https://x/c.csv'))\n"
+        "ents.append(static_dataset('cadastro', name='C2', url='https://x/c2.csv',"
+        " slug='extra'))\n"
+        "ents.append(make_entry('sida', name='S', url='u', year=2026, quarter=3))\n"
+        "for e in ents:\n"
+        "    nome = repo.path_for_entry(e.to_dict()).name\n"
+        "    assert file_key(nome) == e.id, (nome, e.id)\n"
+        "    print(e.id)\n"
+    )
+    res = subprocess.run(
+        [os.environ.get("TEMPLATE_TEST_PYTHON", sys.executable), "-c", codigo],
+        cwd=pacote,
+        capture_output=True,
+        text=True,
+    )
+    if "No module named" in res.stderr and "quantilica" in res.stderr:
+        pytest.skip("quantilica-core ausente neste interpretador")
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert res.stdout.split() == [
+        "vendas_2024",
+        "vendas_2025",
+        "cadastro",
+        "cadastro_extra",
+        "sida_2026-T3",
+    ]

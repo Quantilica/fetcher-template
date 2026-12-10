@@ -1,8 +1,13 @@
 """Tests for {{ package_name }} catalog."""
 
+from pathlib import Path
+
 import pytest
+from quantilica.core.identifiers import check_dataset_id
+from quantilica.core.lake import file_key
 
 from {{ package_slug }}.catalog import GROUP_ALIASES, GROUPS, list_datasets
+from {{ package_slug }}.storage import DataRepository
 
 
 def test_list_datasets_all() -> None:
@@ -23,3 +28,21 @@ def test_list_datasets_by_group() -> None:
 
     with pytest.raises(ValueError, match="Grupo desconhecido"):
         list_datasets("grupo_inexistente_xyz")
+
+
+def test_grupos_sao_ids_de_dataset_validos() -> None:
+    """O group é o dataset_id: kebab-case, sem período, sem repetir a fonte."""
+    for group in GROUPS:
+        assert check_dataset_id(group, source_id="{{ source_id }}") == []
+
+
+def test_arquivo_bruto_segue_a_norma(tmp_path: Path) -> None:
+    """Pasta = group, prefixo do arquivo = pasta e id da entrada = nome sem carimbo."""
+    repo = DataRepository(tmp_path)
+    for item in list_datasets():
+        entry = item.to_dict() if hasattr(item, "to_dict") else item
+        path = repo.path_for_entry(entry)
+        folder = path.relative_to(tmp_path).parts[0]
+        assert folder == entry["group"]
+        assert path.name.startswith((f"{folder}_", f"{folder}@", f"{folder}."))
+        assert file_key(path.name) == entry["id"]

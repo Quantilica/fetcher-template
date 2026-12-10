@@ -55,6 +55,10 @@ quantilica {{ source_id }} sync -o /data/{{ source_id }}
 quantilica {{ source_id }} convert /data/{{ source_id }} /data/lake
 ```
 
+## Dados e documentação
+
+A pasta [`docs/`](docs/README.md) documenta a fonte e cada dataset (`docs/datasets/<dataset_id>.md`, com o esquema de referência do lake). O `<dataset_id>` é o mesmo nome do grupo do catálogo, da pasta dos arquivos baixados e da pasta no lake. O teste `tests/test_docs.py` verifica as páginas e os identificadores.
+
 ## Licença
 
 Distribuído sob licença MIT. Consulte [LICENSE](LICENSE) para mais detalhes.

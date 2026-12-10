@@ -24,7 +24,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "quantilica-core>=0.19.0",
+    "quantilica-core>=0.31.0",
 ]
 
 [project.optional-dependencies]
@@ -48,6 +48,11 @@ Issues = "https://github.com/Quantilica/{{ package_name }}/issues"
 [project.entry-points."quantilica.lake"]
 {{ source_id }} = "{{ package_slug }}.lake:converter"
 {% endif %}
+
+# Só quando uma versão muda pasta, prefixo ou dataset_id do que já foi coletado: a regra
+# de renomeação sai na mesma versão (função renomear(caminho) em renomeacoes.py).
+# [project.entry-points."quantilica.renomeacoes"]
+# {{ source_id }} = "{{ package_slug }}.renomeacoes:renomear"
 
 [dependency-groups]
 dev = [
