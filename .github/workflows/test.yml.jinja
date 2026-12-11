@@ -8,6 +8,10 @@
 #   (a menor e a maior versão) e acrescente o classificador no pyproject.
 # - pyright: informativo por padrão. Vira bloqueante com `pyright: blocking`
 #   quando o repositório zerar os erros do pyright.
+# - piso: `informative` testa o piso das dependências (menores versões que o
+#   pyproject permite, sem as fontes do workspace) e não reprova. Quando o piso
+#   estiver correto (verifique com `uv run --isolated --no-sources --resolution
+#   lowest-direct --group dev --extra analysis pytest -q`), troque por `blocking`.
 # - Pacote de sistema (`apt-packages`) e variável de ambiente (`env-vars`) entram em
 #   `with:` quando os testes exigem. Os testes leem `docs/README.md` e
 #   `docs/datasets/*.md`; por isso o filtro de caminhos ignora só os .md da raiz.
@@ -38,9 +42,10 @@ concurrency:
 
 jobs:
   test:
-    uses: Quantilica/.github/.github/workflows/python-tests.yml@b16457e9299b966df380d91c3f1c00da37e536df # python-tests.yml do Quantilica/.github
+    uses: Quantilica/.github/.github/workflows/python-tests.yml@dada9abc77373864c148e99ce60a0d57002a6ead # python-tests.yml do Quantilica/.github
     with:
       python-versions: '["3.12","3.13","3.14"]'
       python-versions-quick: '["3.12","3.13"]'
       extras: "analysis"
+      piso: informative
 {% endraw %}

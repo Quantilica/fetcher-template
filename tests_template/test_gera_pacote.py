@@ -207,6 +207,8 @@ def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):
     assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13", "3.14"]
     assert json.loads(job["with"]["python-versions-quick"]) == ["3.12", "3.13"]
     assert job["with"]["extras"] == "analysis"
+    # O job do piso das dependências entra informativo.
+    assert job["with"]["piso"] == "informative"
 
 
 def test_publish_yml_atesta_a_procedencia_com_permissoes_minimas(pacote: Path):
