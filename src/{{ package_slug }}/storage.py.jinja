@@ -10,7 +10,7 @@ from quantilica.core.storage import ConventionalDataRepository
 class DataRepository(ConventionalDataRepository):
     """Manages local storage for {{ package_name }} raw files.
 
-    O caminho vem de ``ConventionalDataRepository.path_for_entry`` (``quantilica-core``):
+    O caminho vem de ``ConventionalDataRepository`` (``quantilica-core``):
     cada dataset tem uma pasta com o nome do ``group`` (o ``dataset_id``) e o arquivo
     segue ``<pasta>_<token>[_<slug>]@<carimbo>.<ext>``; o token vem de
     ``format_partition_token`` (``2026``, ``2026-S1``, ``2026-T3``, ``2026-03``,
