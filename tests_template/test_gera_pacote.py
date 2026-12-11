@@ -313,7 +313,7 @@ def test_pyproject_gerado_pede_core_com_identifiers(pacote: Path):
     import tomllib
 
     doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "quantilica-core>=0.31.0" in doc["project"]["dependencies"]
+    assert "quantilica-core>=0.33.0" in doc["project"]["dependencies"]
     assert "quantilica.renomeacoes" not in doc["project"].get("entry-points", {})
 
 
