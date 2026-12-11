@@ -3,8 +3,9 @@
 from pathlib import Path
 
 import pytest
-from quantilica.core.identifiers import check_dataset_id
+from quantilica.core.identifiers import check_dataset_id, entry_id
 from quantilica.core.lake import file_key
+from quantilica.core.storage import ConventionalDataRepository
 
 from {{ package_slug }}.catalog import GROUP_ALIASES, GROUPS, list_datasets
 from {{ package_slug }}.storage import DataRepository
@@ -46,3 +47,19 @@ def test_arquivo_bruto_segue_a_norma(tmp_path: Path) -> None:
         assert folder == entry["group"]
         assert path.name.startswith((f"{folder}_", f"{folder}@", f"{folder}."))
         assert file_key(path.name) == entry["id"]
+
+
+def test_trimestre_sem_zero_a_esquerda(tmp_path: Path) -> None:
+    """O token de trimestre é ``AAAA-T3`` (nunca ``T03``) e o id acompanha o nome."""
+    repo = DataRepository(tmp_path)
+    entry = {"group": "exemplo", "year": 2026, "quarter": 3, "ext": "csv"}
+    path = repo.path_for_entry(entry)
+    assert path == tmp_path / "exemplo" / "exemplo_2026-T3.csv"
+    assert "T03" not in path.name
+    assert file_key(path.name) == entry_id("exemplo", "2026-T3")
+
+
+def test_repositorio_herda_a_convencao_do_core() -> None:
+    """O DataRepository não reimplementa o caminho: herda do core."""
+    assert issubclass(DataRepository, ConventionalDataRepository)
+    assert "path_for_entry" not in vars(DataRepository)

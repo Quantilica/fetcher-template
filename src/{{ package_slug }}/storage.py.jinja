@@ -2,43 +2,22 @@
 
 from __future__ import annotations
 
-import datetime as dt
 from pathlib import Path
-from typing import Any
 
-from quantilica.core.storage import (
-    BaseDataRepository,
-    build_stamped_filename,
-    format_partition_token,
-)
+from quantilica.core.storage import ConventionalDataRepository
 
 
-class DataRepository(BaseDataRepository):
+class DataRepository(ConventionalDataRepository):
     """Manages local storage for {{ package_name }} raw files.
 
-    Cada dataset tem uma pasta com o nome do ``group`` (o ``dataset_id``) e o arquivo
+    O caminho vem de ``ConventionalDataRepository.path_for_entry`` (``quantilica-core``):
+    cada dataset tem uma pasta com o nome do ``group`` (o ``dataset_id``) e o arquivo
     segue ``<pasta>_<token>[_<slug>]@<carimbo>.<ext>``; o token vem de
     ``format_partition_token`` (``2026``, ``2026-S1``, ``2026-T3``, ``2026-03``,
     ``2026-03-15``, geografia em minúsculas ao final). O id da entrada é esse nome sem
-    o carimbo e sem a extensão (``quantilica.core.identifiers.entry_id``).
+    o carimbo e sem a extensão (``quantilica.core.identifiers.entry_id``). Não
+    sobrescreva ``path_for_entry``: a convenção é a do core.
     """
 
     def __init__(self, root: Path | str) -> None:
         super().__init__(root)
-
-    def path_for_entry(
-        self,
-        entry: dict[str, Any],
-        *,
-        last_modified: dt.date | None = None,
-    ) -> Path:
-        """Compute the local path for a dataset entry."""
-        folder = entry.get("group", "default")
-        filename = build_stamped_filename(
-            folder,
-            format_partition_token(entry),
-            entry.get("slug"),
-            ext=entry.get("ext", "csv"),
-            timestamp=last_modified,
-        )
-        return self.storage.path_for(f"{folder}/{filename}")

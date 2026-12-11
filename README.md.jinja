@@ -59,6 +59,8 @@ quantilica {{ source_id }} convert /data/{{ source_id }} /data/lake
 
 A pasta [`docs/`](docs/README.md) documenta a fonte e cada dataset (`docs/datasets/<dataset_id>.md`, com o esquema de referência do lake). O `<dataset_id>` é o mesmo nome do grupo do catálogo, da pasta dos arquivos baixados e da pasta no lake. O teste `tests/test_docs.py` verifica as páginas e os identificadores.
 
+Os arquivos baixados ficam em `<saida>/<dataset_id>/<dataset_id>_<token>[_<slug>]@<carimbo>.<ext>` (por exemplo, `vendas/vendas_2026-T3@20261015.csv`). O `DataRepository` de `storage.py` herda essa convenção de `quantilica.core.storage.ConventionalDataRepository`: o prefixo do arquivo é sempre a pasta, o trimestre é `T3` (sem zero) e o id da entrada é o nome sem o carimbo e sem a extensão. O teste `tests/test_catalog.py` confere isso para cada entrada do catálogo.
+
 ## Licença
 
 Distribuído sob licença MIT. Consulte [LICENSE](LICENSE) para mais detalhes.

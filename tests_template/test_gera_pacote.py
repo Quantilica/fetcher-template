@@ -302,8 +302,10 @@ def test_pacote_gerado_sem_base_id_e_com_id_calculado(pacote: Path):
     base = (pacote / "src/zeta_norte_fetcher/_catalog_base.py").read_text("utf-8")
     assert "entry_id" in base
     storage = (pacote / "src/zeta_norte_fetcher/storage.py").read_text("utf-8")
-    # trimestre sem zero à esquerda: o token vem do core, não de formatação própria
-    assert "format_partition_token" in storage
+    # O caminho é o do core (ConventionalDataRepository): o repositório do pacote não
+    # reimplementa path_for_entry nem formata o token (trimestre T3, sem zero).
+    assert "ConventionalDataRepository" in storage
+    assert "def path_for_entry" not in storage
     assert ":02d}" not in storage
 
 
@@ -318,6 +320,17 @@ def test_pyproject_gerado_pede_core_com_identifiers(pacote: Path):
 def test_testes_gerados_de_docs_e_catalogo_passam(pacote: Path):
     res = _pytest_gerado(pacote, "tests/test_docs.py", "tests/test_catalog.py")
     assert res.returncode == 0, res.stdout + res.stderr
+    # test_docs roda em modo estrito e test_catalog cobre T3 (sem zero) de fato
+    assert "passed" in res.stdout
+    assert "skipped" not in res.stdout
+
+
+def test_pacote_gerado_cobre_trimestre_t3_e_docs_estritos(pacote: Path):
+    catalogo = (pacote / "tests" / "test_catalog.py").read_text(encoding="utf-8")
+    assert "exemplo_2026-T3.csv" in catalogo
+    assert '"T03" not in' in catalogo
+    docs = (pacote / "tests" / "test_docs.py").read_text(encoding="utf-8")
+    assert "strict=True" in docs
 
 
 def test_helpers_do_catalogo_geram_ids_e_arquivos_da_norma(
