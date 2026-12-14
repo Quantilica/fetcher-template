@@ -72,6 +72,34 @@ def test_plugin_declara_fetcher_info(pacote: Path):
     assert kw["licenca"]
 
 
+def test_convert_sem_extra_analysis_levanta_importerror(pacote: Path):
+    """O `convert` do SDK só trata ImportError: outro tipo escapa com traceback."""
+    src = (pacote / "src/zeta_norte_fetcher/plugin.py").read_text(encoding="utf-8")
+    convert = next(
+        n
+        for n in ast.walk(ast.parse(src))
+        if isinstance(n, ast.FunctionDef) and n.name == "convert"
+    )
+    levantados = [
+        n.exc.func.id
+        for n in ast.walk(convert)
+        if isinstance(n, ast.Raise)
+        and isinstance(n.exc, ast.Call)
+        and isinstance(n.exc.func, ast.Name)
+    ]
+    assert levantados == ["ImportError"]
+    guarda = pacote / "tests/test_convert_import_guard.py"
+    assert "def test_convert_sem_extra_analysis_sai_com_codigo_1" in guarda.read_text()
+
+
+def test_guarda_do_convert_nao_e_gerada_sem_lake(tmp_path: Path):
+    render.render_template(
+        tmp_path, source_id="zeta", source_name="Zeta", has_lake=False
+    )
+    guarda = tmp_path / "tests/test_convert_import_guard.py"
+    assert "def test_" not in guarda.read_text()
+
+
 def test_dominio_vazio_nao_e_declarado(tmp_path: Path):
     render.render_template(tmp_path, source_id="zeta", source_name="Zeta", dominio="")
     src = (tmp_path / "src/zeta_fetcher/plugin.py").read_text(encoding="utf-8")
