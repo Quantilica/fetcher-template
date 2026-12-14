@@ -15,6 +15,10 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 - O `.github/workflows/test.yml` gerado aponta para a versão do workflow de testes
   compartilhado com o job do piso em matriz por versão do Python. O `piso` continua
   `informative`.
+- Com `has_lake: false`, o pacote gerado deixa de trazer `src/<pacote>/lake.py`,
+  `tests/test_lake.py` e `tests/test_docs.py`: os três caminhos saem no `_exclude`
+  condicional, no nome renderizado e no caminho de origem com `.jinja`. O `pyproject`
+  não declara o entry point `quantilica.lake` e o `plugin.py` não define `convert`.
 
 ## [0.3.1] - 2026-12-14
 

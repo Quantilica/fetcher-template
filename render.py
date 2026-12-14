@@ -14,6 +14,7 @@ import argparse
 import datetime as dt
 import fnmatch
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -52,6 +53,23 @@ def _to_nice_yaml(data: object) -> str:
     return yaml.safe_dump(
         data, default_flow_style=False, allow_unicode=True, sort_keys=True
     )
+
+
+def _conditional_excludes(context: dict, env: jinja2.Environment) -> list[str]:
+    """Padrões dos blocos condicionais do ``_exclude`` (ex.: sem lake)."""
+    doc = yaml.safe_load((TEMPLATE_DIR / "copier.yaml").read_text(encoding="utf-8"))
+    patterns: list[str] = []
+    for entry in doc.get("_exclude", []):
+        texto = str(entry)
+        if "{%" not in texto:
+            continue
+        rendered = env.from_string(texto).render(**context)
+        patterns.extend(
+            linha.strip()
+            for linha in re.split(r"\r\n|\r|\n", rendered)
+            if linha.strip()
+        )
+    return patterns
 
 
 def render_template(
@@ -119,6 +137,8 @@ def render_template(
     env.filters["to_nice_yaml"] = _to_nice_yaml
     env.filters["strftime"] = lambda fmt: dt.datetime.now(dt.UTC).strftime(fmt)
 
+    excludes = _conditional_excludes(context, env)
+
     for root, dirs, files in os.walk(TEMPLATE_DIR):
         rel_root = Path(root).relative_to(TEMPLATE_DIR)
         dirs[:] = [d for d in dirs if d != "__pycache__"]
@@ -140,9 +160,22 @@ def render_template(
             rel_path_str = str(rel_root / fname)
             # Os nomes de arquivo também são templates ({{ package_slug }},
             # {{ _copier_conf.answers_file }}).
-            rendered_rel = env.from_string(rel_path_str).render(**context)
-            if rendered_rel.endswith(".jinja"):
-                dest_file = target_dir / rendered_rel[: -len(".jinja")]
+            rendered_src = env.from_string(rel_path_str).render(**context)
+            rendered_rel = (
+                rendered_src[: -len(".jinja")]
+                if rendered_src.endswith(".jinja")
+                else rendered_src
+            )
+            # O copier casa o destino já renderizado (sem .jinja); o caminho de
+            # origem também é conferido para os padrões que citam .jinja.
+            if any(
+                fnmatch.fnmatch(rendered_src, padrao)
+                or fnmatch.fnmatch(rendered_rel, padrao)
+                for padrao in excludes
+            ):
+                continue
+            if rendered_src.endswith(".jinja"):
+                dest_file = target_dir / rendered_rel
                 content = env.get_template(rel_path_str.replace("\\", "/")).render(
                     **context
                 )

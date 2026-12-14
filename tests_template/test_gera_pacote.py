@@ -7,6 +7,7 @@ Confere que o ``plugin.py`` declara o ``FetcherInfo`` com escape correto, que o
 from __future__ import annotations
 
 import ast
+import importlib.util
 import json
 import os
 import re
@@ -166,6 +167,26 @@ def test_exclude_do_update_espelha_o_skip_if_exists():
     assert linhas == doc["_skip_if_exists"]
 
 
+def test_exclude_sem_lake_cobre_o_conversor_e_a_documentacao():
+    """Sem lake, os padrões excluem o conversor no nome renderizado e no .jinja."""
+    doc = _copier_doc()
+    condicional = [e for e in doc["_exclude"] if "has_lake" in e]
+    assert len(condicional) == 1
+    linhas = [
+        linha.strip()
+        for linha in condicional[0].splitlines()
+        if linha.strip() and not linha.strip().startswith("{%")
+    ]
+    assert linhas == [
+        "src/{{ package_slug }}/lake.py",
+        "src/{{ package_slug }}/lake.py.jinja",
+        "tests/test_lake.py",
+        "tests/test_lake.py.jinja",
+        "tests/test_docs.py",
+        "tests/test_docs.py.jinja",
+    ]
+
+
 def test_arquivo_de_respostas_sai_do_template(pacote: Path):
     modelo = TEMPLATE / "{{ _copier_conf.answers_file }}.jinja"
     assert modelo.read_text(encoding="utf-8").strip() == (
@@ -265,6 +286,22 @@ def _ruff() -> list[str]:
         if res.returncode == 0:
             return comando
     pytest.skip("ruff ausente neste interpretador")
+
+
+def _pyright() -> list[str]:
+    for comando in (
+        [sys.executable, "-m", "pyright"],
+        [shutil.which("pyright") or "pyright"],
+    ):
+        try:
+            res = subprocess.run(
+                [*comando, "--version"], capture_output=True, text=True
+            )
+        except OSError:
+            continue
+        if res.returncode == 0:
+            return comando
+    pytest.skip("pyright ausente neste interpretador")
 
 
 # Entradas que estouravam as 88 colunas ou saíam fora do formato do ruff: nome longo,
@@ -499,3 +536,57 @@ def test_helpers_do_catalogo_geram_ids_e_arquivos_da_norma(
         "cadastro_extra",
         "sida_2026-T3",
     ]
+
+
+def test_pacote_sem_lake_nao_gera_conversor_e_passa_nas_ferramentas(tmp_path: Path):
+    """Sem lake não saem o conversor, o teste dele nem o test_docs."""
+    render.render_template(
+        tmp_path, source_id="zeta", source_name="Fonte Zeta", has_lake=False
+    )
+    for rel in (
+        "src/zeta_fetcher/lake.py",
+        "tests/test_lake.py",
+        "tests/test_docs.py",
+    ):
+        assert not (tmp_path / rel).exists(), rel
+    # O guard do convert continua vazio: sem lake não há `convert` para testar.
+    assert (tmp_path / "tests/test_convert_import_guard.py").read_text() == ""
+    plugin = (tmp_path / "src/zeta_fetcher/plugin.py").read_text(encoding="utf-8")
+    assert "lake" not in plugin
+    import tomllib
+
+    doc = tomllib.loads((tmp_path / "pyproject.toml").read_text(encoding="utf-8"))
+    assert "quantilica.lake" not in doc["project"].get("entry-points", {})
+    # Nada do pacote importa o módulo lake (o core continua sendo importado).
+    for arquivo in tmp_path.rglob("*.py"):
+        texto = arquivo.read_text(encoding="utf-8")
+        assert "zeta_fetcher.lake" not in texto, arquivo.relative_to(tmp_path)
+
+    ruff = _ruff()
+    for args in (["check"], ["format", "--check"]):
+        res = subprocess.run(
+            [*ruff, *args, "--no-cache", "."],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+        )
+        assert res.returncode == 0, res.stdout + res.stderr
+
+    pyright = _pyright()
+    try:
+        tem_quantilica = importlib.util.find_spec("quantilica.cli.sdk") is not None
+    except ModuleNotFoundError:
+        tem_quantilica = False
+    if not tem_quantilica:
+        pytest.skip("quantilica ausente neste interpretador (pyright sem os imports)")
+    res = subprocess.run(
+        [*pyright, "--pythonpath", sys.executable],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    res = _pytest_gerado(tmp_path)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "passed" in res.stdout

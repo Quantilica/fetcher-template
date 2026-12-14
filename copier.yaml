@@ -30,6 +30,19 @@ _exclude:
     .python-version
     pyproject.toml
     {% endif %}
+  # Sem lake, o pacote não tem conversor nem a documentação que depende dele. O
+  # copier renderiza o bloco e o separa por linhas. Cada padrão vale para o nome
+  # renderizado (o copier casa o destino, já sem .jinja) e, por segurança, para o
+  # caminho de origem com .jinja.
+  - |-
+    {% if not has_lake %}
+    src/{{ package_slug }}/lake.py
+    src/{{ package_slug }}/lake.py.jinja
+    tests/test_lake.py
+    tests/test_lake.py.jinja
+    tests/test_docs.py
+    tests/test_docs.py.jinja
+    {% endif %}
 
 # Contrato do `copier update`: depois de gerado, o código e o texto do fetcher são
 # do fetcher. O template só mantém a infraestrutura (workflows, dependabot,
