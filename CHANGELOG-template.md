@@ -8,7 +8,7 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 `CHANGELOG.md.jinja` e não leva este arquivo.
 
-## [Não lançado]
+## [0.3.1] - 2026-12-14
 
 ### Corrigido
 
