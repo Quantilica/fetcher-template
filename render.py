@@ -28,7 +28,7 @@ ANSWERS_FILE = ".copier-answers.yml"
 HIDDEN_DIRS = {".github", ".githooks"}
 # Do próprio template, não vão para o pacote (espelha o _exclude do copier.yaml).
 EXCLUDED_TOP = {"tests_template"}
-EXCLUDED_FILES = {"render.py", "copier.yaml", "copier.yml"}
+EXCLUDED_FILES = {"render.py", "copier.yaml", "copier.yml", "CHANGELOG-template.md"}
 EXCLUDED_NAMES = {".git", ".DS_Store"}
 EXCLUDED_GLOBS = ("~*", "*.py[co]")
 

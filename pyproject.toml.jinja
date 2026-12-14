@@ -1,7 +1,7 @@
 [project]
 name = "{{ package_name }}"
 version = "0.1.0"
-description = "{{ description }}"
+description = "{{ description | replace('\\', '\\\\') | replace('"', '\\"') }}"
 readme = "README.md"
 authors = [
     { name = "{{ author_name }}", email = "{{ author_email }}" },
@@ -31,7 +31,9 @@ dependencies = [
 [project.optional-dependencies]
 analysis = [
     "polars>=1.0.0",
-    "quantilica-analytics>=0.7.0",
+    # DatasetSpec e SpecLakeConverter (lake.py) existem a partir do
+    # quantilica-analytics 0.9.0.
+    "quantilica-analytics>=0.9.0",
 ]
 
 [project.urls]
@@ -62,6 +64,9 @@ dev = [
     "pytest>=8.0.0",
     "pytest-cov>=7.1",
     "quantilica-cli>=0.22.0",
+    # Extra `docs` do core: PyYAML para o tests/test_docs.py e para o
+    # `quantilica docs schema|update|check`.
+    "quantilica-core[docs]>=0.33.0",
     "typer>=0.15.0",
     "rich>=13.0.0",
 ]

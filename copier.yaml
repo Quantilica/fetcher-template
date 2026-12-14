@@ -6,6 +6,8 @@ _exclude:
   - "copier.yaml"
   - "copier.yml"
   - "render.py"
+  # Histórico do próprio template (o CHANGELOG.md do pacote vem do CHANGELOG.md.jinja).
+  - "CHANGELOG-template.md"
   - "tests_template"
   - ".git"
   - "~*"

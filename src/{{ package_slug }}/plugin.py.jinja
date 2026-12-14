@@ -1,13 +1,30 @@
-{#- Literal de string Python entre aspas duplas, com escape. Quebra em linhas curtas só quando
-    `chave="...",` não cabe em 88 colunas (o que o ruff format mantém sem reescrever). -#}
+{#- Literais de string Python como o ruff format os deixa: aspas duplas, exceto quando o
+    texto tem mais aspas duplas que simples (aí, aspas simples, sem barras). -#}
+{%- macro aspas(texto) -%}
+{%- set barra = texto | replace('\\', '\\\\') -%}
+{%- if texto.count('"') > texto.count("'") -%}
+'{{ barra | replace("'", "\\'") }}'
+{%- else -%}
+"{{ barra | replace('"', '\\"') }}"
+{%- endif -%}
+{%- endmacro -%}
+{#- Valor de `chave=...,` em 88 colunas, estável para o ruff format: na linha da chave se
+    couber; senão entre parênteses, numa só linha; senão em pedaços de ~60 colunas (o ruff
+    junta os pedaços quando o literal inteiro cabe na linha entre parênteses). -#}
 {%- macro lit(valor, recuo, chave) -%}
-{%- set esc = valor | replace('\\', '\\\\') | replace('"', '\\"') -%}
-{%- if esc | length > 88 - recuo - (chave | length) - 4 -%}
+{%- set inteiro = aspas(valor) -%}
+{%- if (inteiro | length) <= 88 - recuo - (chave | length) - 2 -%}
+{{ inteiro }}
+{%- elif (inteiro | length) <= 88 - recuo - 4 -%}
 (
-{{ ' ' * (recuo + 4) }}"{{ esc | wordwrap(60, false, ' "\n' ~ ' ' * (recuo + 4) ~ '"') }}"
+{{ ' ' * (recuo + 4) }}{{ inteiro }}
 {{ ' ' * recuo }})
 {%- else -%}
-"{{ esc }}"
+(
+{%- for parte in (valor | wordwrap(60, false, ' \n')).split('\n') %}
+{{ ' ' * (recuo + 4) }}{{ aspas(parte) }}
+{%- endfor %}
+{{ ' ' * recuo }})
 {%- endif -%}
 {%- endmacro -%}
 """Typer plugin for quantilica-cli integration."""
@@ -80,6 +97,6 @@ def convert(
 
 fetcher.command_convert(convert)
 fetcher.command_pipeline(convert)
-{% endif %}
 
+{% endif %}
 app = fetcher.app

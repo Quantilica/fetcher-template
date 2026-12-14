@@ -10,6 +10,7 @@ import ast
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -206,6 +207,103 @@ def test_pyproject_gerado_no_formato_dos_repos(pacote: Path):
     assert [i["name"] for i in doc["tool"]["uv"]["index"]] == ["pypi", "quantilica"]
     assert "sources" not in doc["tool"]["uv"]
     assert not any("3.14" in c for c in doc["project"]["classifiers"])
+
+
+def test_pyproject_gerado_declara_o_pyyaml_no_dev_e_o_piso_do_datasetspec(
+    pacote: Path,
+):
+    import tomllib
+
+    doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
+    # O test_docs.py e o `quantilica docs` precisam do PyYAML (extra `docs` do core).
+    assert "quantilica-core[docs]>=0.33.0" in doc["dependency-groups"]["dev"]
+    # O lake.py gerado importa DatasetSpec e SpecLakeConverter, que existem a partir
+    # do quantilica-analytics 0.9.0.
+    analysis = doc["project"]["optional-dependencies"]["analysis"]
+    assert "quantilica-analytics>=0.9.0" in analysis
+
+
+def test_descricao_com_aspas_gera_pyproject_valido(tmp_path: Path):
+    import tomllib
+
+    descricao = 'Coletor de "dados" abertos \\ da Fonte'
+    render.render_template(
+        tmp_path, source_id="zeta", source_name="Zeta", description=descricao
+    )
+    doc = tomllib.loads((tmp_path / "pyproject.toml").read_text(encoding="utf-8"))
+    assert doc["project"]["description"] == descricao
+
+
+def test_changelog_do_template_nao_vai_para_o_pacote(pacote: Path):
+    assert (TEMPLATE / "CHANGELOG-template.md").is_file()
+    assert "CHANGELOG-template.md" in _copier_doc()["_exclude"]
+    assert not (pacote / "CHANGELOG-template.md").exists()
+    # O CHANGELOG.md do pacote continua vindo do CHANGELOG.md.jinja.
+    assert "## [0.1.0]" in (pacote / "CHANGELOG.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("has_lake", [True, False])
+def test_arquivos_gerados_terminam_com_quebra_de_linha(tmp_path: Path, has_lake: bool):
+    """Sem a quebra final, o `ruff format --check` reprova o pacote recém-gerado."""
+    render.render_template(
+        tmp_path, source_id="zeta", source_name="Zeta", has_lake=has_lake
+    )
+    for arquivo in tmp_path.rglob("*.py"):
+        texto = arquivo.read_text(encoding="utf-8")
+        assert texto == "" or texto.endswith("\n"), arquivo.relative_to(tmp_path)
+        assert not texto.endswith("\n\n"), arquivo.relative_to(tmp_path)
+
+
+def _ruff() -> list[str]:
+    for comando in ([sys.executable, "-m", "ruff"], [shutil.which("ruff") or "ruff"]):
+        try:
+            res = subprocess.run(
+                [*comando, "--version"], capture_output=True, text=True
+            )
+        except OSError:
+            continue
+        if res.returncode == 0:
+            return comando
+    pytest.skip("ruff ausente neste interpretador")
+
+
+# Entradas que estouravam as 88 colunas ou saíam fora do formato do ruff: nome longo,
+# id de 16 caracteres, textos de 70 a 75 colunas e aspas duplas no órgão.
+ENTRADAS_DE_ESTILO = [
+    {},
+    {
+        "source_id": "transparencia-sp",
+        "source_name": (
+            "Secretaria de Estado da Fazenda e Planejamento do Governo do Estado "
+            "de São Paulo, Coordenadoria de Dados Abertos"
+        ),
+        "orgao": (
+            'Secretaria da Fazenda e Planejamento do Estado de "São Paulo" (SEFAZ)'
+        ),
+        "licenca": (
+            "Licença de Dados Abertos do Estado, versão 2.0, Decreto 61.559/2015"
+        ),
+        "homepage": "https://dados.exemplo.gov.br/secretaria-da-fazenda/index.html",
+    },
+    {"orgao": 'Órgão Zeta "ZN" \\ (ZETA)', "licenca": "L" * 15 + " texto " * 9},
+]
+
+
+@pytest.mark.parametrize("has_lake", [True, False])
+@pytest.mark.parametrize("entrada", ENTRADAS_DE_ESTILO)
+def test_pacote_gerado_passa_no_ruff(tmp_path: Path, entrada: dict, has_lake: bool):
+    """`ruff check` e `ruff format --check` do pacote recém-gerado, sem ajuste."""
+    ruff = _ruff()
+    dados = {"source_id": "zeta", "source_name": "Fonte Zeta", **entrada}
+    render.render_template(tmp_path, has_lake=has_lake, **dados)
+    for args in (["check"], ["format", "--check"]):
+        res = subprocess.run(
+            [*ruff, *args, "--no-cache", "."],
+            cwd=tmp_path,
+            capture_output=True,
+            text=True,
+        )
+        assert res.returncode == 0, res.stdout + res.stderr
 
 
 def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):

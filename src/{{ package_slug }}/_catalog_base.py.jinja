@@ -1,9 +1,11 @@
 """Shared types and helper constructors for {{ package_name }} catalogs.
 
-O ``group`` é o ``dataset_id`` (kebab-case, sem período, sem repetir ``{{ source_id }}``)
-e também o nome da pasta do bruto, da pasta do lake e da página ``docs/datasets``. O
-``id`` da entrada não se escreve à mão: é o nome do arquivo bruto sem o carimbo e sem
-a extensão, calculado por ``entry_id`` (norma de identificadores de dataset).
+O ``group`` é o ``dataset_id``: kebab-case, sem período e sem repetir o id da fonte
+(``{{ source_id }}``).
+Ele é também o nome da pasta do bruto, da pasta do lake e da página
+``docs/datasets``. O ``id`` da entrada não se escreve à mão: é o nome do arquivo bruto
+sem o carimbo e sem a extensão, calculado por ``entry_id`` (norma de identificadores
+de dataset).
 """
 
 from __future__ import annotations

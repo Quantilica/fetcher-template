@@ -41,4 +41,4 @@ def test_plugin_traduz_erro_com_mensagem_acionavel(tmp_path, monkeypatch) -> Non
         plugin.convert(tmp_path, tmp_path / "lake")
 
     assert "pip install" not in str(info.value)
-{%- endif -%}
+{% endif -%}
