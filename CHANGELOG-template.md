@@ -8,6 +8,14 @@ e este projeto adere ao [Semantic Versioning](https://semver.org/lang/pt-BR/).
 Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 `CHANGELOG.md.jinja` e não leva este arquivo.
 
+## [Não lançado]
+
+### Corrigido
+
+- O `.github/workflows/test.yml` gerado aponta para a versão do workflow de testes
+  compartilhado com o job do piso em matriz por versão do Python. O `piso` continua
+  `informative`.
+
 ## [0.3.1] - 2026-12-14
 
 ### Corrigido
