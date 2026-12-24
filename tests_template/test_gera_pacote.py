@@ -225,7 +225,8 @@ def test_pyproject_gerado_no_formato_dos_repos(pacote: Path):
 
     doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
     assert doc["tool"]["uv"]["required-version"] == ">=0.9"
-    assert [i["name"] for i in doc["tool"]["uv"]["index"]] == ["pypi", "quantilica"]
+    # O índice próprio vem antes do PyPI: um homônimo no PyPI nunca é o escolhido.
+    assert [i["name"] for i in doc["tool"]["uv"]["index"]] == ["quantilica", "pypi"]
     assert "sources" not in doc["tool"]["uv"]
     assert not any("3.14" in c for c in doc["project"]["classifiers"])
 
@@ -366,11 +367,12 @@ def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):
     assert re.fullmatch(
         r"Quantilica/\.github/\.github/workflows/python-tests\.yml@[0-9a-f]{40}", uses
     ), uses
-    # O 3.14 só na matriz completa (tag, agendamento, dispatch); push/PR sem ele.
+    # Matriz completa na tag, no agendamento e no dispatch; push/PR herdam a reduzida
+    # padrão do workflow compartilhado (3.12 e 3.14), sem declarar a linha.
     assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13", "3.14"]
-    assert json.loads(job["with"]["python-versions-quick"]) == ["3.12", "3.13"]
+    assert "python-versions-quick" not in job["with"]
     assert job["with"]["extras"] == "analysis"
-    # O job do piso das dependências entra informativo.
+    # O job do piso entra informativo, como exceção temporária anotada.
     assert job["with"]["piso"] == "informative"
 
 
