@@ -259,15 +259,52 @@ def test_exclude_sem_lake_cobre_o_conversor_e_a_documentacao():
 
 def test_arquivo_de_respostas_sai_do_template(pacote: Path):
     modelo = TEMPLATE / "{{ _copier_conf.answers_file }}.jinja"
-    assert modelo.read_text(encoding="utf-8").strip() == (
-        "{{ _copier_answers|to_nice_yaml -}}"
-    )
+    texto = modelo.read_text(encoding="utf-8")
+    # O modelo só serializa as respostas do copier, trocando o `_src_path` pela URL.
+    assert "_copier_answers" in texto
+    assert "|to_nice_yaml -}}" in texto
     respostas = yaml.safe_load((pacote / ".copier-answers.yml").read_text("utf-8"))
-    assert respostas["_src_path"] == str(TEMPLATE)
+    assert respostas["_src_path"] == render.SRC_PATH
     assert respostas["_commit"]
     assert respostas["source_id"] == "zeta-norte"
     assert respostas["orgao"] == 'Órgão Zeta "ZN" \\ (ZETA)'
     assert respostas["has_lake"] is True
+
+
+def test_src_path_canonico_igual_no_render_e_no_modelo_de_respostas():
+    """O `copier copy` de um checkout local grava a mesma URL que o `render.py`."""
+    assert render.SRC_PATH == "https://github.com/Quantilica/fetcher-template.git"
+    modelo = (TEMPLATE / "{{ _copier_conf.answers_file }}.jinja").read_text("utf-8")
+    assert f'_src_path="{render.SRC_PATH}"' in modelo
+
+
+@pytest.mark.parametrize("has_lake", [True, False])
+def test_pacote_gerado_nao_carrega_caminho_local_nem_maquina(
+    tmp_path: Path, has_lake: bool
+):
+    """Nenhum arquivo do pacote leva o caminho do template, o usuário ou a máquina."""
+    import getpass
+    import socket
+
+    render.render_template(
+        tmp_path, source_id="zeta", source_name="Zeta", has_lake=has_lake
+    )
+    proibidos = {
+        "/home/": "caminho de home",
+        str(TEMPLATE): "caminho local do template",
+        str(TEMPLATE.parent): "pasta do template",
+        str(Path.home()): "home do usuário",
+    }
+    for nome in (getpass.getuser(), socket.gethostname().split(".")[0]):
+        if len(nome) >= 4 and nome not in {"root", "localhost"}:
+            proibidos[f"/{nome}/"] = "usuário ou máquina em caminho"
+    achados = []
+    for arquivo in sorted(p for p in tmp_path.rglob("*") if p.is_file()):
+        bruto = arquivo.read_bytes()
+        for trecho, motivo in proibidos.items():
+            if trecho.encode() in bruto:
+                achados.append((str(arquivo.relative_to(tmp_path)), motivo))
+    assert not achados, achados
 
 
 def test_hooks_do_repo_vao_executaveis(pacote: Path):
@@ -310,9 +347,12 @@ def test_pyproject_gerado_declara_o_pyyaml_no_dev_e_os_pisos_do_kit_e_do_lake_ti
     # O teste de docs do kit e o `quantilica docs` precisam do PyYAML (extra `docs`).
     assert "quantilica-core[docs]>=0.40.0" in doc["dependency-groups"]["dev"]
     # O lake.py gerado usa quantilica.analytics.lake_comum (0.25.0) e o contrato de
-    # colunas tipado (DataContract.from_toml, DatasetSpec com contract=).
+    # colunas tipado (DataContract.from_toml, DatasetSpec com contract=). A 0.25.1 é o
+    # piso porque a 0.25.0 não exportava DatasetSpec/SpecLakeConverter para o pyright.
+    # O polars acompanha o piso do analytics (>=1.37.0): piso menor seria falso.
     analysis = doc["project"]["optional-dependencies"]["analysis"]
-    assert "quantilica-analytics>=0.25.0" in analysis
+    assert "quantilica-analytics>=0.25.1" in analysis
+    assert "polars>=1.37.0" in analysis
 
 
 def test_descricao_com_aspas_gera_pyproject_valido(tmp_path: Path):

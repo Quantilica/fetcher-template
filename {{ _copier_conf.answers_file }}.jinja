@@ -1,1 +1,4 @@
-{{ _copier_answers|to_nice_yaml -}}
+{#- O repositório gerado não carrega o caminho local do template (usuário, máquina): o
+    _src_path é sempre a URL pública, também num `copier copy` de um checkout local.
+    Mantenha igual a SRC_PATH do render.py (tests_template confere). -#}
+{{ dict(_copier_answers, _src_path="https://github.com/Quantilica/fetcher-template.git")|to_nice_yaml -}}

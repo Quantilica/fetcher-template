@@ -38,8 +38,15 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 ### Alterado
 
 - Pisos do pacote gerado: `quantilica-core>=0.40.0` (também no `quantilica-core[docs]` do
-  grupo `dev`) e `quantilica-analytics>=0.25.0`. A suíte gerada passa nos pisos
-  (`--resolution lowest-direct --no-sources`) em 3.12, 3.13 e 3.14.
+  grupo `dev`), `quantilica-analytics>=0.25.1` e `polars>=1.37.0`. A suíte gerada, o
+  `ruff check`, o `ruff format --check` e o `pyright` passam nos pisos
+  (`uv run --isolated --no-sources --resolution lowest-direct --all-extras`) em 3.12, 3.13
+  e 3.14, com e sem lake. A 0.25.1 (e não a 0.25.0) é o piso porque a 0.25.0 reexportava
+  `DatasetSpec` e `SpecLakeConverter` sem marcá-los e o pyright reprovava o `lake.py`
+  gerado; o `polars>=1.0.0` era piso falso (o `quantilica-analytics` já exige 1.37.0). O
+  `quantilica-cli>=0.22.0` do grupo `dev` foi conferido e fica: nada do que o molde gera
+  usa `FetcherApp.last_download_stats` (0.27.0); o fetcher que testa o sync com os
+  contadores do download sobe o piso do `quantilica-cli` no próprio `pyproject.toml`.
 - `cli.py` gerado passa a chamar `app(argv)` sem alterar `sys.argv`, a forma canônica da
   norma de CLI (FMD-17).
 - O `catalog.py` gerado traz a entrada do exemplo, montada com `annual_datasets`: os
@@ -63,6 +70,13 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 
 ### Corrigido
 
+- O `.copier-answers.yml` do pacote gerado deixa de gravar o `_src_path` com o caminho
+  local do template (que carregava o usuário da máquina): é sempre a URL pública
+  `https://github.com/Quantilica/fetcher-template.git`. O `render.py` (`SRC_PATH`) e o
+  modelo `{{ _copier_conf.answers_file }}.jinja` gravam o mesmo valor, então o
+  `copier copy` de um checkout local e o `render.py` geram o mesmo arquivo. O
+  `tests_template/` falha se qualquer arquivo do pacote gerado contiver `/home/`, o
+  caminho do template, o home ou o usuário e a máquina de quem gerou.
 - O `.github/workflows/test.yml` gerado aponta para a versão do workflow de testes
   compartilhado com o job do piso em matriz por versão do Python. O `piso` continua
   `informative`.

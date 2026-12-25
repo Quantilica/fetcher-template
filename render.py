@@ -24,6 +24,12 @@ import yaml
 
 TEMPLATE_DIR = Path(__file__).resolve().parent
 ANSWERS_FILE = ".copier-answers.yml"
+# O ``_src_path`` do arquivo de respostas é sempre a URL pública do template: o
+# repositório gerado não carrega o caminho local de quem o gerou (usuário, máquina). O
+# modelo ``{{ _copier_conf.answers_file }}.jinja`` grava a mesma URL, então o
+# ``copier copy`` de um checkout local e este script produzem o mesmo arquivo
+# (tests_template confere).
+SRC_PATH = "https://github.com/Quantilica/fetcher-template.git"
 
 # Diretórios ocultos que fazem parte do pacote gerado.
 HIDDEN_DIRS = {".github", ".githooks"}
@@ -124,7 +130,7 @@ def render_template(
         "_copier_conf": {"answers_file": ANSWERS_FILE},
         "_copier_answers": {
             "_commit": _template_commit(),
-            "_src_path": str(TEMPLATE_DIR),
+            "_src_path": SRC_PATH,
             **answers,
         },
         "_copier_operation": "copy",

@@ -32,11 +32,14 @@ dependencies = [
 
 [project.optional-dependencies]
 analysis = [
-    "polars>=1.0.0",
-    # 0.25.0: quantilica.analytics.lake_comum (o contrato empacotado e one_line do kit do
-    # fetcher). O contrato de colunas tipado (DataContract.from_toml e DatasetSpec com
-    # contract=) existe desde a 0.22.0.
-    "quantilica-analytics>=0.25.0",
+    # 1.37.0: é o piso do próprio quantilica-analytics; declarar menos seria piso falso.
+    "polars>=1.37.0",
+    # 0.25.1: a 0.25.0 trouxe quantilica.analytics.lake_comum (o contrato empacotado e
+    # one_line do kit do fetcher), mas reexportava DatasetSpec e SpecLakeConverter de
+    # quantilica.analytics.lake sem marcá-los, e o pyright do pacote gerado reprovava o
+    # import do lake.py; a 0.25.1 corrige. O contrato de colunas tipado
+    # (DataContract.from_toml e DatasetSpec com contract=) existe desde a 0.22.0.
+    "quantilica-analytics>=0.25.1",
 ]
 
 [project.urls]
