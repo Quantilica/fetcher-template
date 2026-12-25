@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._catalog_base import DatasetEntry, GroupInfo
+from ._catalog_base import DatasetEntry, GroupInfo, annual_datasets
 
 __all__ = [
     "DatasetEntry",
@@ -14,10 +14,22 @@ __all__ = [
     "list_datasets",
 ]
 
+# O grupo é o dataset_id (norma de identificadores): é o nome da pasta do bruto, da
+# pasta do lake e da página docs/datasets/<grupo>.md. As entradas do exemplo apontam
+# para um endereço reservado (.invalid, RFC 2606) que nunca resolve: troque pela fonte
+# real. Use static_dataset para um arquivo único e annual_datasets para um por ano.
 GROUPS: dict[str, dict[str, Any]] = {
     "principal": {
         "name": "Dados Principais",
-        "entries": [],
+        "entries": [
+            entry.to_dict()
+            for entry in annual_datasets(
+                "principal",
+                name_template="Dados principais {year}",
+                url_template="https://exemplo.invalid/principal-{year}.csv",
+                start_year=2024,
+            )
+        ],
     },
 }
 

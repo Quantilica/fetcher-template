@@ -1,0 +1,16 @@
+"""Testes-padrão do molde de fetcher (identidade, CLI autônoma, convert, docs)."""
+
+from quantilica.core.testing import FetcherKitTests
+
+
+class TestKit(FetcherKitTests):
+    package = "{{ package_slug }}"
+    source_id = "{{ source_id }}"
+{%- if has_lake %}
+    docs_strict = True
+{%- else %}
+    # Sem lake não há `convert` nem páginas de dados: os testes dessas partes saem.
+    check_docs = False
+    test_convert_sem_extra_analysis_sai_com_codigo_1 = None
+    test_plugin_traduz_importerror_com_mensagem_acionavel = None
+{%- endif %}

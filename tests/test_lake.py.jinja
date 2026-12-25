@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from {{ package_slug }}.lake import converter
+from quantilica.core import identifiers
+
+from {{ package_slug }}.catalog import list_datasets
+from {{ package_slug }}.lake import SOURCE_ID, SPECS, converter
 
 
 def test_converter_metadata() -> None:
     """Verify converter source_id and dataset list."""
-    assert converter.source_id == "{{ source_id }}"
-    assert isinstance(converter.datasets(), list)
+    assert converter.source_id == "{{ source_id }}" == SOURCE_ID
+    assert converter.datasets() == list(SPECS) == ["principal"]
 
 
 def test_converter_empty_dir(tmp_path: Path) -> None:
@@ -24,3 +27,12 @@ def test_converter_empty_dir(tmp_path: Path) -> None:
     assert res.converted == 0
     assert res.skipped == 0
     assert not res.errors
+
+
+def test_pastas_do_bruto_e_datasets_do_lake_se_ligam_um_a_um() -> None:
+    """Toda pasta que o catálogo baixa tem conversor, e todo conversor, pasta."""
+    pastas = {entry["group"] for entry in list_datasets()}
+    problemas = identifiers.check_lake_linkage(
+        pastas, converter.datasets(), strict=True
+    )
+    assert problemas == []

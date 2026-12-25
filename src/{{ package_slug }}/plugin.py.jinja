@@ -36,7 +36,11 @@ from pathlib import Path
 from typing import Any
 
 from quantilica.cli.sdk import FetcherApp, make_resolve_groups
+{%- if has_lake %}
+from quantilica.core.lazy_convert import lazy_lake_convert
+{%- endif %}
 from quantilica.core.registry import FetcherInfo
+from quantilica.core.sync import FreshnessPolicy
 
 from .catalog import GROUP_ALIASES, GROUPS, list_datasets
 from .storage import DataRepository
@@ -71,28 +75,22 @@ fetcher = FetcherApp(
     aliases_dict={alias: [canon] for alias, canon in GROUP_ALIASES.items()},
     list_datasets=list_datasets,
     path_builder=path_builder,
-    default_output=Path("/data/{{ source_id }}"),
+    # A política de frescor é da fonte, não do molde. HEAD_OR_MANIFEST serve ao
+    # servidor estático que responde HEAD com Last-Modified, ETag ou Content-Length;
+    # HEAD_FALLBACK_GET, ao que rejeita HEAD mas aceita Range; REMOTE_ONLY, ao gerador
+    # dinâmico (norma de CLI, seção 16.1). Confira com a fonte real e troque se preciso.
+    freshness_policy=FreshnessPolicy.HEAD_OR_MANIFEST,
+    # Um grupo que por desenho pode vir vazio (só de catálogo, sem arquivo a baixar) se
+    # declara com expected_empty_groups=("<grupo>",); sem isso, grupo vazio é erro.
+    # Sem default_output: a saída padrão (/data/<id>) é a do SDK.
 )
 
 {% if has_lake %}
-def convert(
-    input_dir: Path,
-    lake_dir: Path,
-    *,
-    dataset: list[str] | None = None,
-    force: bool = False,
-) -> Any:
-    """Converte arquivos brutos de {{ source_id }} para o lake Hive (Parquet)."""
-    try:
-        from {{ package_slug }} import lake
-    except ImportError as exc:
-        # Segue ImportError: é o que o `convert` e o `pipeline` do SDK tratam (saída 1
-        # com a instrução de instalação); outro tipo escaparia com traceback.
-        raise ImportError(
-            "Conversão para o lake requer o extra 'analysis'. "
-            "Instale com: quantilica install {{ source_id }} --extra analysis"
-        ) from exc
-    return lake.converter.convert(input_dir, lake_dir, datasets=dataset, force=force)
+convert = lazy_lake_convert(
+    "{{ package_slug }}",
+    install_name="{{ source_id }}",
+    doc="Converte o bruto de {{ source_id }} para o lake Hive (Parquet).",
+)
 
 
 fetcher.command_convert(convert)

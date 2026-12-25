@@ -10,6 +10,57 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 
 ## [Não lançado]
 
+### Adicionado
+
+- O pacote gerado nasce com o **kit do fetcher** (`quantilica-core` 0.40.0): a casca da
+  CLI (`cli.py`) usa `quantilica.core.standalone`, o `convert` do `plugin.py` é o
+  `lazy_lake_convert` de `quantilica.core.lazy_convert`, e os quatro testes de molde
+  (identidade, import guard da CLI, import guard do `convert` e documentação dos dados,
+  em modo estrito) vêm da classe `quantilica.core.testing.FetcherKitTests`, herdada em
+  `tests/test_kit.py`. O fetcher novo não copia nada disso (FPQ-09, FPQ-10).
+- O pacote gerado nasce com o **lake tipado** (ADR de 16/12/2026): `lake.py` com um
+  `DatasetSpec` por dataset e `contract=` apontando para `contrato()`, que lê
+  `contratos/<dataset_id>.columns.toml` por `quantilica.analytics.lake_comum`
+  (`quantilica-analytics` 0.25.0), e um dataset de exemplo, `principal`, completo: entrada
+  de catálogo (`annual_datasets`), contrato de colunas (string, data, decimal, inteiro e
+  lógico), `DatasetSpec` com partição `ano`, página em `docs/datasets/principal.md` com a
+  tabela `Variáveis` gerada do contrato, `principal.schema.json` e o CSV de exemplo.
+- `tests/test_lake_tipado.py` (contrato empacotado achado por `importlib.resources`,
+  nomes conformados, tipos Arrow, rodapé `quantilica.*`, cabeçalho com outra caixa,
+  coluna extra, data inválida, reconversão, esquema de referência da documentação) e
+  `tests/test_plugin.py` (política de frescor e saída padrão). O `conftest.py` ganha as
+  fixtures `csv_principal` e `escrever_bruto`.
+- O `plugin.py` declara a `freshness_policy` (`HEAD_OR_MANIFEST`, com a tabela das
+  três políticas em comentário) e comenta a regra de `expected_empty_groups`.
+- O `pyproject.toml` gerado ganha o teto de complexidade do ruff (D12: `C901`,
+  `PLR0915`, `PLR0912` e `PLR0913`, com a lista congelada vazia).
+
+### Alterado
+
+- Pisos do pacote gerado: `quantilica-core>=0.40.0` (também no `quantilica-core[docs]` do
+  grupo `dev`) e `quantilica-analytics>=0.25.0`. A suíte gerada passa nos pisos
+  (`--resolution lowest-direct --no-sources`) em 3.12, 3.13 e 3.14.
+- `cli.py` gerado passa a chamar `app(argv)` sem alterar `sys.argv`, a forma canônica da
+  norma de CLI (FMD-17).
+- O `catalog.py` gerado traz a entrada do exemplo, montada com `annual_datasets`: os
+  helpers de `_catalog_base.py` deixam de ser código morto e o teste de caminho do bruto
+  deixa de rodar vazio. O endereço é `exemplo.invalid`, que nunca resolve: troque pelo da
+  fonte.
+- `docs/README.md` gerado lista o dataset de exemplo (só com lake).
+- Sem lake (`has_lake: false`), saem também o contrato, o dataset de exemplo, a página
+  e o esquema dele, o CSV de exemplo e `tests/test_lake_tipado.py`; o `test_kit.py`
+  desliga o teste de docs e os dois do `convert`.
+- `tests_template/` confere o kit, o lake tipado, a página de exemplo (cabeçalho YAML com
+  escape e ficha em dia) e roda a suíte e o pyright do pacote gerado com lake.
+
+### Removido
+
+- `default_output=Path("/data/<id>")` do `plugin.py` gerado: é o padrão do SDK, e a norma
+  de CLI manda plugins 100% `FetcherApp` não o repetirem (FMD-17).
+- Os quatro arquivos de teste copiados (`test_registry_info.py`, `test_cli_import_guard.py`,
+  `test_convert_import_guard.py` e `test_docs.py`), a casca de `cli.py` e o `convert` do
+  `plugin.py`: o kit os substitui.
+
 ### Corrigido
 
 - O `.github/workflows/test.yml` gerado aponta para a versão do workflow de testes

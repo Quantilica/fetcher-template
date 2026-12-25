@@ -1,7 +1,10 @@
 """Smoke do template: gera um pacote pelo ``render.py`` (sem copier nem rede).
 
-Confere que o ``plugin.py`` declara o ``FetcherInfo`` com escape correto, que o
-``tests/test_registry_info.py`` gerado passa e que o ``copier.yaml`` é YAML válido.
+Confere que o ``plugin.py`` declara o ``FetcherInfo`` com escape correto, que o pacote
+nasce com o kit do fetcher (casca da CLI, ``convert`` e testes de molde vindos do
+``quantilica-core``) e com o lake tipado (contrato de colunas, conversor por
+``DatasetSpec`` e o dataset de exemplo documentado), que a suíte gerada passa e que o
+``copier.yaml`` é YAML válido.
 """
 
 from __future__ import annotations
@@ -74,32 +77,92 @@ def test_plugin_declara_fetcher_info(pacote: Path):
     assert kw["licenca"]
 
 
-def test_convert_sem_extra_analysis_levanta_importerror(pacote: Path):
-    """O `convert` do SDK só trata ImportError: outro tipo escapa com traceback."""
+def test_convert_vem_do_kit_e_nao_e_copiado(pacote: Path):
+    """O `convert` do plugin é o `lazy_lake_convert` do core, não uma cópia local.
+
+    O guarda do `convert` sem o extra `analysis` (ImportError acionável) mora no
+    `FetcherKitTests`; o plugin só configura o pacote e o nome de instalação.
+    """
     src = (pacote / "src/zeta_norte_fetcher/plugin.py").read_text(encoding="utf-8")
-    convert = next(
+    tree = ast.parse(src)
+    assert not [
         n
-        for n in ast.walk(ast.parse(src))
+        for n in ast.walk(tree)
         if isinstance(n, ast.FunctionDef) and n.name == "convert"
-    )
-    levantados = [
-        n.exc.func.id
-        for n in ast.walk(convert)
-        if isinstance(n, ast.Raise)
-        and isinstance(n.exc, ast.Call)
-        and isinstance(n.exc.func, ast.Name)
     ]
-    assert levantados == ["ImportError"]
-    guarda = pacote / "tests/test_convert_import_guard.py"
-    assert "def test_convert_sem_extra_analysis_sai_com_codigo_1" in guarda.read_text()
+    atribuicao = next(
+        n
+        for n in tree.body
+        if isinstance(n, ast.Assign)
+        and isinstance(n.targets[0], ast.Name)
+        and n.targets[0].id == "convert"
+    )
+    chamada = atribuicao.value
+    assert isinstance(chamada, ast.Call)
+    assert getattr(chamada.func, "id", "") == "lazy_lake_convert"
+    assert ast.literal_eval(chamada.args[0]) == "zeta_norte_fetcher"
+    kw = {k.arg: ast.literal_eval(k.value) for k in chamada.keywords}
+    assert kw["install_name"] == "zeta-norte"
+    assert "from quantilica.core.lazy_convert import lazy_lake_convert" in src
+    assert "fetcher.command_convert(convert)" in src
+    assert "fetcher.command_pipeline(convert)" in src
 
 
-def test_guarda_do_convert_nao_e_gerada_sem_lake(tmp_path: Path):
+def test_cli_e_a_casca_do_kit_na_forma_canonica(pacote: Path):
+    """FMD-17: `app(argv)` sem mutar `sys.argv`, e a casca é a do core."""
+    cli = (pacote / "src/zeta_norte_fetcher/cli.py").read_text(encoding="utf-8")
+    assert (
+        "from quantilica.core.standalone import load_host_app, standalone_main" in cli
+    )
+    assert 'load_host_app(f"{__package__}.plugin")' in cli
+    assert 'install_name="zeta-norte"' in cli
+    assert "sys.argv" not in cli
+    assert "_HOST_MODULES" not in cli
+    assert "KeyboardInterrupt" not in cli
+
+
+def test_plugin_declara_o_frescor_e_herda_a_saida_do_sdk(pacote: Path):
+    """FPQ-10 e FMD-17: política de frescor explícita; sem `default_output` fixo."""
+    src = (pacote / "src/zeta_norte_fetcher/plugin.py").read_text(encoding="utf-8")
+    assert "freshness_policy=FreshnessPolicy.HEAD_OR_MANIFEST" in src
+    assert "from quantilica.core.sync import FreshnessPolicy" in src
+    assert "default_output" not in src.replace("# Sem default_output", "")
+    assert "expected_empty_groups" in src  # a regra, em comentário
+    teste = (pacote / "tests/test_plugin.py").read_text(encoding="utf-8")
+    assert "fetcher.freshness_policy" in teste
+    assert 'Path("/data/zeta-norte")' in teste
+
+
+def test_testes_de_molde_vem_do_kit_e_nao_sao_copiados(pacote: Path):
+    tests = pacote / "tests"
+    for copia in (
+        "test_registry_info.py",
+        "test_cli_import_guard.py",
+        "test_convert_import_guard.py",
+        "test_docs.py",
+    ):
+        assert not (tests / copia).exists(), copia
+    kit = (tests / "test_kit.py").read_text(encoding="utf-8")
+    assert "from quantilica.core.testing import FetcherKitTests" in kit
+    assert "class TestKit(FetcherKitTests):" in kit
+    assert 'package = "zeta_norte_fetcher"' in kit
+    assert 'source_id = "zeta-norte"' in kit
+    assert "docs_strict = True" in kit
+    assert "check_docs" not in kit
+
+
+def test_kit_sem_lake_desliga_so_o_que_depende_do_lake(tmp_path: Path):
     render.render_template(
         tmp_path, source_id="zeta", source_name="Zeta", has_lake=False
     )
-    guarda = tmp_path / "tests/test_convert_import_guard.py"
-    assert "def test_" not in guarda.read_text()
+    kit = (tmp_path / "tests/test_kit.py").read_text(encoding="utf-8")
+    assert "check_docs = False" in kit
+    assert "test_convert_sem_extra_analysis_sai_com_codigo_1 = None" in kit
+    assert "test_plugin_traduz_importerror_com_mensagem_acionavel = None" in kit
+    for copia in ("test_registry_info", "test_cli_import_guard", "test_docs"):
+        assert not (tmp_path / "tests" / f"{copia}.py").exists()
+    plugin = (tmp_path / "src/zeta_fetcher/plugin.py").read_text(encoding="utf-8")
+    assert "lazy_lake_convert" not in plugin
 
 
 def test_dominio_vazio_nao_e_declarado(tmp_path: Path):
@@ -108,7 +171,7 @@ def test_dominio_vazio_nao_e_declarado(tmp_path: Path):
     assert "dominio=" not in src
 
 
-def test_teste_de_identidade_gerado_passa(pacote: Path):
+def test_testes_do_kit_gerados_passam(pacote: Path):
     python = os.environ.get("TEMPLATE_TEST_PYTHON", sys.executable)
     res = subprocess.run(
         [
@@ -118,7 +181,7 @@ def test_teste_de_identidade_gerado_passa(pacote: Path):
             "-q",
             "-p",
             "no:cacheprovider",
-            "tests/test_registry_info.py",
+            "tests/test_kit.py",
         ],
         cwd=pacote,
         env={**os.environ, "PYTHONPATH": str(pacote / "src")},
@@ -168,7 +231,7 @@ def test_exclude_do_update_espelha_o_skip_if_exists():
 
 
 def test_exclude_sem_lake_cobre_o_conversor_e_a_documentacao():
-    """Sem lake, os padrões excluem o conversor no nome renderizado e no .jinja."""
+    """Sem lake, os padrões excluem o conversor, o contrato e o dataset de exemplo."""
     doc = _copier_doc()
     condicional = [e for e in doc["_exclude"] if "has_lake" in e]
     assert len(condicional) == 1
@@ -180,10 +243,17 @@ def test_exclude_sem_lake_cobre_o_conversor_e_a_documentacao():
     assert linhas == [
         "src/{{ package_slug }}/lake.py",
         "src/{{ package_slug }}/lake.py.jinja",
+        "src/{{ package_slug }}/contratos/principal.columns.toml",
+        "src/{{ package_slug }}/contratos/principal.columns.toml.jinja",
         "tests/test_lake.py",
         "tests/test_lake.py.jinja",
-        "tests/test_docs.py",
-        "tests/test_docs.py.jinja",
+        "tests/test_lake_tipado.py",
+        "tests/test_lake_tipado.py.jinja",
+        "tests/fixtures/principal.csv",
+        "docs/datasets/principal.md",
+        "docs/datasets/principal.md.jinja",
+        "docs/datasets/principal.schema.json",
+        "docs/datasets/principal.schema.json.jinja",
     ]
 
 
@@ -231,18 +301,18 @@ def test_pyproject_gerado_no_formato_dos_repos(pacote: Path):
     assert not any("3.14" in c for c in doc["project"]["classifiers"])
 
 
-def test_pyproject_gerado_declara_o_pyyaml_no_dev_e_o_piso_do_datasetspec(
+def test_pyproject_gerado_declara_o_pyyaml_no_dev_e_os_pisos_do_kit_e_do_lake_tipado(
     pacote: Path,
 ):
     import tomllib
 
     doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
-    # O test_docs.py e o `quantilica docs` precisam do PyYAML (extra `docs` do core).
-    assert "quantilica-core[docs]>=0.33.0" in doc["dependency-groups"]["dev"]
-    # O lake.py gerado importa DatasetSpec e SpecLakeConverter, que existem a partir
-    # do quantilica-analytics 0.9.0.
+    # O teste de docs do kit e o `quantilica docs` precisam do PyYAML (extra `docs`).
+    assert "quantilica-core[docs]>=0.40.0" in doc["dependency-groups"]["dev"]
+    # O lake.py gerado usa quantilica.analytics.lake_comum (0.25.0) e o contrato de
+    # colunas tipado (DataContract.from_toml, DatasetSpec com contract=).
     analysis = doc["project"]["optional-dependencies"]["analysis"]
-    assert "quantilica-analytics>=0.9.0" in analysis
+    assert "quantilica-analytics>=0.25.0" in analysis
 
 
 def test_descricao_com_aspas_gera_pyproject_valido(tmp_path: Path):
@@ -455,9 +525,10 @@ def _pytest_gerado(pacote: Path, *arquivos: str):
 def test_pacote_gerado_tem_docs_dos_dados(pacote: Path):
     assert (pacote / "docs" / "README.md").is_file()
     assert (pacote / "docs" / "datasets").is_dir()
-    teste = (pacote / "tests" / "test_docs.py").read_text(encoding="utf-8")
-    assert "assert_fetcher_docs" in teste
-    assert "strict=True" in teste
+    # A conferência das páginas é do kit (assert_fetcher_docs), em modo estrito.
+    kit = (pacote / "tests" / "test_kit.py").read_text(encoding="utf-8")
+    assert "docs_strict = True" in kit
+    assert not (pacote / "tests" / "test_docs.py").exists()
     readme = (pacote / "docs" / "README.md").read_text(encoding="utf-8")
     assert "Fonte Zeta Norte" in readme
 
@@ -480,12 +551,12 @@ def test_pyproject_gerado_pede_core_com_identifiers(pacote: Path):
     import tomllib
 
     doc = tomllib.loads((pacote / "pyproject.toml").read_text(encoding="utf-8"))
-    assert "quantilica-core>=0.33.0" in doc["project"]["dependencies"]
+    assert "quantilica-core>=0.40.0" in doc["project"]["dependencies"]
     assert "quantilica.renomeacoes" not in doc["project"].get("entry-points", {})
 
 
 def test_testes_gerados_de_docs_e_catalogo_passam(pacote: Path):
-    res = _pytest_gerado(pacote, "tests/test_docs.py", "tests/test_catalog.py")
+    res = _pytest_gerado(pacote, "tests/test_kit.py", "tests/test_catalog.py")
     assert res.returncode == 0, res.stdout + res.stderr
     # test_docs roda em modo estrito e test_catalog cobre T3 (sem zero) de fato
     assert "passed" in res.stdout
@@ -496,8 +567,8 @@ def test_pacote_gerado_cobre_trimestre_t3_e_docs_estritos(pacote: Path):
     catalogo = (pacote / "tests" / "test_catalog.py").read_text(encoding="utf-8")
     assert "exemplo_2026-T3.csv" in catalogo
     assert '"T03" not in' in catalogo
-    docs = (pacote / "tests" / "test_docs.py").read_text(encoding="utf-8")
-    assert "strict=True" in docs
+    kit = (pacote / "tests" / "test_kit.py").read_text(encoding="utf-8")
+    assert "docs_strict = True" in kit
 
 
 def test_helpers_do_catalogo_geram_ids_e_arquivos_da_norma(
@@ -540,6 +611,98 @@ def test_helpers_do_catalogo_geram_ids_e_arquivos_da_norma(
     ]
 
 
+def test_pacote_gerado_traz_o_lake_tipado(pacote: Path):
+    """FPQ-10: contrato de colunas, conversor por DatasetSpec e dataset de exemplo."""
+    import tomllib
+
+    raiz = pacote / "src/zeta_norte_fetcher"
+    lake = (raiz / "lake.py").read_text(encoding="utf-8")
+    # O contrato empacotado e o conversor vêm das bibliotecas, sem cópia local.
+    assert "from quantilica.analytics.lake_comum import load_packaged_contract" in lake
+    assert "load_packaged_contract(CONTRACTS_PACKAGE, dataset_id)" in lake
+    assert 'CONTRACTS_PACKAGE = "zeta_norte_fetcher"' in lake
+    assert "contract=partial(contrato," in lake
+    assert "SpecLakeConverter(SOURCE_ID, SPECS, version=__version__)" in lake
+    for copia in ("importlib import resources", "_one_line", "@cache", "from_toml"):
+        assert copia not in lake, copia
+
+    contrato = tomllib.loads(
+        (raiz / "contratos/principal.columns.toml").read_text(encoding="utf-8")
+    )
+    assert contrato["dataset"] == {
+        "id": "principal",
+        "contract_version": 2,
+        "colunas_extras": "erro",
+    }
+    assert contrato["coluna"]
+    for coluna in contrato["coluna"]:
+        assert coluna["nome_na_fonte"] and coluna["tipo"] and coluna["descricao"]
+    assert (
+        "zeta-norte/principal"
+        in (raiz / "contratos/principal.columns.toml").read_text()
+    )
+
+    # O catálogo usa os helpers (entrada do exemplo); os testes cobrem o lake tipado.
+    catalogo = (raiz / "catalog.py").read_text(encoding="utf-8")
+    assert "annual_datasets(" in catalogo
+    assert '"principal"' in catalogo
+    tipado = (pacote / "tests/test_lake_tipado.py").read_text(encoding="utf-8")
+    for funcao in (
+        "test_contrato_empacotado_e_achado_por_importlib_resources",
+        "test_dataset_sai_com_os_nomes_e_tipos_do_contrato",
+        "test_rodape_registra_esquema_contrato_e_conversor",
+        "test_coluna_extra_da_fonte_falha_com_o_nome",
+        "test_esquema_de_referencia_da_documentacao_e_o_que_a_conversao_grava",
+    ):
+        assert f"def {funcao}" in tipado
+    assert (pacote / "tests/fixtures/principal.csv").is_file()
+    assert (pacote / "docs/datasets/principal.schema.json").is_file()
+    readme = (pacote / "docs/README.md").read_text(encoding="utf-8")
+    assert "[principal](datasets/principal.md)" in readme
+
+
+def test_pagina_de_exemplo_tem_cabecalho_yaml_valido_e_ficha_em_dia(pacote: Path):
+    """O cabeçalho aceita aspas e barra no órgão; a ficha é a que o core geraria."""
+    docs = pytest.importorskip("quantilica.core.docs")
+    pagina = pacote / "docs/datasets/principal.md"
+    cabecalho, _ = docs.parse_dataset_page(pagina)
+    assert cabecalho.id == "principal"
+    assert cabecalho.fonte == "zeta-norte"
+    assert cabecalho.orgao == 'Órgão Zeta "ZN" \\ (ZETA)'
+    assert cabecalho.lake_estado == "convertido"
+    assert cabecalho.lake_particoes == ["ano"]
+    assert docs.update_ficha(pagina) is False  # nada a regerar
+    esquema = json.loads(pagina.with_suffix(".schema.json").read_text("utf-8"))
+    assert esquema["fonte"] == "zeta-norte"
+    assert cabecalho.lake_colunas == len(esquema["colunas"])
+
+
+def test_suite_do_pacote_com_lake_passa_no_pyright_e_no_pytest(pacote: Path):
+    """O mesmo que o CI faz: a suíte inteira (com o extra `analysis`) e o pyright."""
+    pyright = _pyright()
+    try:
+        tem_analytics = (
+            importlib.util.find_spec("quantilica.analytics.lake") is not None
+        )
+    except ModuleNotFoundError:
+        tem_analytics = False
+    if not tem_analytics:
+        pytest.skip("quantilica-analytics ausente neste interpretador")
+    res = subprocess.run(
+        [*pyright, "--pythonpath", sys.executable],
+        cwd=pacote,
+        capture_output=True,
+        text=True,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    res = _pytest_gerado(pacote)
+    assert res.returncode == 0, res.stdout + res.stderr
+    assert "passed" in res.stdout
+    assert "skipped" not in res.stdout
+    assert "failed" not in res.stdout
+
+
 def test_pacote_sem_lake_nao_gera_conversor_e_passa_nas_ferramentas(tmp_path: Path):
     """Sem lake não saem o conversor, o teste dele nem o test_docs."""
     render.render_template(
@@ -547,12 +710,15 @@ def test_pacote_sem_lake_nao_gera_conversor_e_passa_nas_ferramentas(tmp_path: Pa
     )
     for rel in (
         "src/zeta_fetcher/lake.py",
+        "src/zeta_fetcher/contratos/principal.columns.toml",
         "tests/test_lake.py",
-        "tests/test_docs.py",
+        "tests/test_lake_tipado.py",
+        "tests/fixtures/principal.csv",
+        "docs/datasets/principal.md",
+        "docs/datasets/principal.schema.json",
     ):
         assert not (tmp_path / rel).exists(), rel
-    # O guard do convert continua vazio: sem lake não há `convert` para testar.
-    assert (tmp_path / "tests/test_convert_import_guard.py").read_text() == ""
+    assert "principal" not in (tmp_path / "docs/README.md").read_text("utf-8")
     plugin = (tmp_path / "src/zeta_fetcher/plugin.py").read_text(encoding="utf-8")
     assert "lake" not in plugin
     import tomllib

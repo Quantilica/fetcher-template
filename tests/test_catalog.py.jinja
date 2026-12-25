@@ -15,6 +15,7 @@ def test_list_datasets_all() -> None:
     """Test listing all datasets."""
     datasets = list_datasets()
     assert isinstance(datasets, list)
+    assert datasets[0]["id"] == "principal_2024"
 
 
 def test_list_datasets_by_group() -> None:
@@ -40,8 +41,9 @@ def test_grupos_sao_ids_de_dataset_validos() -> None:
 def test_arquivo_bruto_segue_a_norma(tmp_path: Path) -> None:
     """Pasta = group, prefixo do arquivo = pasta e id da entrada = nome sem carimbo."""
     repo = DataRepository(tmp_path)
-    for item in list_datasets():
-        entry = item.to_dict() if hasattr(item, "to_dict") else item
+    entries = list_datasets()
+    assert entries, "o catálogo não tem entradas: o teste ficaria vazio"
+    for entry in entries:
         path = repo.path_for_entry(entry)
         folder = path.relative_to(tmp_path).parts[0]
         assert folder == entry["group"]

@@ -30,18 +30,25 @@ _exclude:
     .python-version
     pyproject.toml
     {% endif %}
-  # Sem lake, o pacote não tem conversor nem a documentação que depende dele. O
-  # copier renderiza o bloco e o separa por linhas. Cada padrão vale para o nome
-  # renderizado (o copier casa o destino, já sem .jinja) e, por segurança, para o
-  # caminho de origem com .jinja.
+  # Sem lake, o pacote não tem conversor, contrato de colunas, dataset de exemplo nem a
+  # documentação que depende deles. O copier renderiza o bloco e o separa por linhas.
+  # Cada padrão vale para o nome renderizado (o copier casa o destino, já sem .jinja) e,
+  # por segurança, para o caminho de origem com .jinja.
   - |-
     {% if not has_lake %}
     src/{{ package_slug }}/lake.py
     src/{{ package_slug }}/lake.py.jinja
+    src/{{ package_slug }}/contratos/principal.columns.toml
+    src/{{ package_slug }}/contratos/principal.columns.toml.jinja
     tests/test_lake.py
     tests/test_lake.py.jinja
-    tests/test_docs.py
-    tests/test_docs.py.jinja
+    tests/test_lake_tipado.py
+    tests/test_lake_tipado.py.jinja
+    tests/fixtures/principal.csv
+    docs/datasets/principal.md
+    docs/datasets/principal.md.jinja
+    docs/datasets/principal.schema.json
+    docs/datasets/principal.schema.json.jinja
     {% endif %}
 
 # Contrato do `copier update`: depois de gerado, o código e o texto do fetcher são

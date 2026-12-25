@@ -1,0 +1,47 @@
+{
+  "fonte": {{ source_id | tojson }},
+  "dataset": "principal",
+  "gerado_em": "{{ '%Y-%m-%dT%H:%M:%S+00:00' | strftime }}",
+  "particoes": [
+    "ano"
+  ],
+  "colunas": [
+    {
+      "nome": "codigo_item",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "nome_item",
+      "tipos": [
+        "string"
+      ]
+    },
+    {
+      "nome": "data_registro",
+      "tipos": [
+        "date32[day]"
+      ]
+    },
+    {
+      "nome": "valor_item",
+      "tipos": [
+        "decimal128(18, 2)"
+      ]
+    },
+    {
+      "nome": "quantidade_item",
+      "tipos": [
+        "int32"
+      ]
+    },
+    {
+      "nome": "e_ativo",
+      "tipos": [
+        "bool"
+      ]
+    }
+  ],
+  "arquivos": 1
+}

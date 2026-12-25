@@ -24,16 +24,19 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    # ConventionalDataRepository (storage.py) existe a partir do quantilica-core 0.33.0.
-    "quantilica-core>=0.33.0",
+    # 0.40.0: quantilica.core.standalone, lazy_convert e testing (o kit do fetcher: a
+    # casca da CLI, o convert do plugin e os testes de molde). O storage.py usa
+    # ConventionalDataRepository, que existe desde a 0.33.0.
+    "quantilica-core>=0.40.0",
 ]
 
 [project.optional-dependencies]
 analysis = [
     "polars>=1.0.0",
-    # DatasetSpec e SpecLakeConverter (lake.py) existem a partir do
-    # quantilica-analytics 0.9.0.
-    "quantilica-analytics>=0.9.0",
+    # 0.25.0: quantilica.analytics.lake_comum (o contrato empacotado e one_line do kit do
+    # fetcher). O contrato de colunas tipado (DataContract.from_toml e DatasetSpec com
+    # contract=) existe desde a 0.22.0.
+    "quantilica-analytics>=0.25.0",
 ]
 
 [project.urls]
@@ -64,9 +67,9 @@ dev = [
     "pytest>=8.0.0",
     "pytest-cov>=7.1",
     "quantilica-cli>=0.22.0",
-    # Extra `docs` do core: PyYAML para o tests/test_docs.py e para o
+    # Extra `docs` do core: PyYAML para o teste de docs do kit (tests/test_kit.py) e para o
     # `quantilica docs schema|update|check`.
-    "quantilica-core[docs]>=0.33.0",
+    "quantilica-core[docs]>=0.40.0",
     "typer>=0.15.0",
     "rich>=13.0.0",
 ]
@@ -100,7 +103,23 @@ addopts = ["-p", "no:cacheprovider"]
 line-length = 88
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B"]
+select = ["E", "F", "I", "UP", "B", "C901", "PLR0915", "PLR0912", "PLR0913"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 15
+
+[tool.ruff.lint.pylint]
+max-args = 8
+max-branches = 20
+max-statements = 80
+
+[tool.ruff.lint.per-file-ignores]
+# >>> teto de complexidade (gerado por infra/ruff_teto.py; não editar à mão)
+# Lista congelada em 23/12/2026: cada arquivo abaixo já violava, nesse dia, a(s) regra(s)
+# listada(s); os limites estão em [lint.mccabe] e [lint.pylint]. A lista só pode diminuir:
+# ao dividir a função, tire a regra do arquivo (ou rode `python infra/ruff_teto.py --apply`
+# de novo). Arquivo novo não entra: se violar, divida a função.
+# <<< teto de complexidade
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/{{ package_slug }}"]

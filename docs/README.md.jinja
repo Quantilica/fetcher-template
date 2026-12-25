@@ -4,6 +4,9 @@ O `{{ package_name }}` coleta dados abertos de **{{ source_name }}** e os conver
 
 | Dataset | O que é | Origem | Período | Página |
 |---|---|---|---|---|
+{%- if has_lake %}
+| `principal` | Exemplo do molde: itens com valor e quantidade (troque pelos datasets da fonte) | `principal-<AAAA>.csv` | 2024 | [principal](datasets/principal.md) |
+{%- endif %}
 
 <!-- Uma linha por dataset, com o link para datasets/<dataset_id>.md. O <dataset_id> segue
 a norma de identificadores: kebab-case, sem período, sem repetir "{{ source_id }}", é o nome do
