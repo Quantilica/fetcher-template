@@ -7,10 +7,11 @@
 # - pyright: informativo por padrão. Vira bloqueante com `pyright: blocking`
 #   quando o repositório zerar os erros do pyright.
 # - piso: o job testa o piso das dependências (menores versões que o pyproject
-#   permite, sem as fontes do workspace) e, por padrão, reprova. O pacote nasce com
-#   `informative` como exceção temporária, até o piso ser medido (`uv run --isolated
-#   --no-sources --resolution lowest-direct --group dev --extra analysis pytest -q`
-#   em 3.12 e 3.14); medido, apague a linha `piso` e o comentário dela.
+#   permite, sem as fontes do workspace) e reprova, que é o padrão do workflow
+#   compartilhado. O molde nasce com o piso medido; ao subir ou acrescentar uma
+#   dependência, meça antes (`uv run --isolated --no-sources --resolution
+#   lowest-direct --group dev --extra analysis pytest -q` em 3.12 e 3.14).
+#   `piso: informative` só como exceção temporária, com o motivo em comentário.
 # - Pacote de sistema (`apt-packages`) e variável de ambiente (`env-vars`) entram em
 #   `with:` quando os testes exigem. Os testes leem `docs/README.md` e
 #   `docs/datasets/*.md`; por isso o filtro de caminhos ignora só os .md da raiz.
@@ -45,6 +46,4 @@ jobs:
     with:
       python-versions: '["3.12","3.13","3.14"]'
       extras: "analysis"
-      # Exceção temporária: piso das dependências ainda não medido neste pacote
-      piso: informative
 {% endraw %}

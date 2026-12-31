@@ -482,8 +482,8 @@ def test_test_yml_gerado_chama_o_workflow_compartilhado(pacote: Path):
     assert json.loads(job["with"]["python-versions"]) == ["3.12", "3.13", "3.14"]
     assert "python-versions-quick" not in job["with"]
     assert job["with"]["extras"] == "analysis"
-    # O job do piso entra informativo, como exceção temporária anotada.
-    assert job["with"]["piso"] == "informative"
+    # O job do piso bloqueia (padrão do workflow compartilhado): sem a linha.
+    assert "piso" not in job["with"]
 
 
 def test_publish_yml_atesta_a_procedencia_com_permissoes_minimas(pacote: Path):

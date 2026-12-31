@@ -37,6 +37,9 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
 
 ### Alterado
 
+- O `.github/workflows/test.yml` gerado nasce com o job do piso **bloqueante** (sem a
+  linha `piso: informative`): os pisos do molde foram medidos em 3.12, 3.13 e 3.14, com e
+  sem lake, e a exceção temporária deixa de ser necessária.
 - Pisos do pacote gerado: `quantilica-core>=0.40.0` (também no `quantilica-core[docs]` do
   grupo `dev`), `quantilica-analytics>=0.25.1` e `polars>=1.37.0`. A suíte gerada, o
   `ruff check`, o `ruff format --check` e o `pyright` passam nos pisos
@@ -78,8 +81,7 @@ Este é o histórico do template. O `CHANGELOG.md` do pacote gerado vem do
   `tests_template/` falha se qualquer arquivo do pacote gerado contiver `/home/`, o
   caminho do template, o home ou o usuário e a máquina de quem gerou.
 - O `.github/workflows/test.yml` gerado aponta para a versão do workflow de testes
-  compartilhado com o job do piso em matriz por versão do Python. O `piso` continua
-  `informative`.
+  compartilhado com o job do piso em matriz por versão do Python.
 - Com `has_lake: false`, o pacote gerado deixa de trazer `src/<pacote>/lake.py`,
   `tests/test_lake.py` e `tests/test_docs.py`: os três caminhos saem no `_exclude`
   condicional, no nome renderizado e no caminho de origem com `.jinja`. O `pyproject`
